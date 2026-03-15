@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Game of Things</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0f13;
+    --surface: #1c1c24;
+    --surface2: #26263a;
+    --primary: #7c5cfc;
+    --primary-dark: #5c3fd4;
+    --accent: #fc5c7c;
+    --text: #e8e8f0;
+    --muted: #888899;
+    --success: #4caf82;
+    --warn: #fcb95c;
+    --radius: 12px;
+    --pad: 16px;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  #app {
+    width: 100%;
+    max-width: 480px;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    padding: var(--pad);
+    padding-bottom: 80px;
+  }
+
+  h1 { font-size: 2rem; font-weight: 800; background: linear-gradient(135deg, var(--primary), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  h2 { font-size: 1.25rem; font-weight: 700; margin-bottom: 12px; }
+  h3 { font-size: 1rem; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+
+  .screen { display: none; flex-direction: column; gap: 16px; flex: 1; }
+  .screen.active { display: flex; }
+
+  .card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: var(--pad);
+  }
+
+  .card.highlight {
+    border: 2px solid var(--primary);
+  }
+
+  input[type="text"] {
+    width: 100%;
+    background: var(--surface2);
+    border: 2px solid transparent;
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 1rem;
+    padding: 12px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input[type="text"]:focus { border-color: var(--primary); }
+  input[type="text"]::placeholder { color: var(--muted); }
+
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+    min-height: 48px;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-secondary { background: var(--surface2); color: var(--text); }
+  .btn-accent { background: var(--accent); color: #fff; }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-warn { background: var(--warn); color: #111; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .btn-sm {
+    padding: 8px 16px;
+    font-size: 0.875rem;
+    width: auto;
+    border-radius: 6px;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: var(--surface2);
+    color: var(--muted);
+  }
+  .pill.reader { background: #5c3fd444; color: var(--primary); }
+  .pill.host { background: var(--accent)22; color: var(--accent); }
+  .pill.you { background: var(--success)22; color: var(--success); }
+
+  .player-list { display: flex; flex-direction: column; gap: 8px; }
+  .player-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: var(--surface2);
+    border-radius: 8px;
+  }
+  .player-row .name { font-weight: 600; }
+  .player-row .badges { display: flex; gap: 6px; align-items: center; }
+  .player-row .score { color: var(--primary); font-weight: 700; font-size: 1.1rem; }
+
+  .prompt-box {
+    background: linear-gradient(135deg, var(--primary)22, var(--accent)11);
+    border: 1px solid var(--primary)44;
+    border-radius: var(--radius);
+    padding: 20px;
+    text-align: center;
+  }
+  .prompt-box .label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+  .prompt-box .prompt-text { font-size: 1.3rem; font-weight: 700; line-height: 1.4; }
+
+  .answer-card {
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 14px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .answer-card.revealed { border-color: var(--primary)44; }
+  .answer-card.selected { border-color: var(--primary); background: var(--primary)11; }
+  .answer-card.hidden { color: var(--muted); font-style: italic; }
+  .answer-card .answer-num { font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+  .answer-card .answer-text { font-size: 1rem; font-weight: 500; }
+  .answer-card .answer-attribution { font-size: 0.8rem; color: var(--success); margin-top: 6px; font-weight: 600; }
+
+  .round-badge {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 14px;
+    background: var(--surface2);
+    border-radius: 8px;
+  }
+  .round-badge .round-label { font-size: 0.8rem; color: var(--muted); }
+  .round-badge .round-num { font-weight: 700; color: var(--primary); }
+
+  .status-bar {
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: center;
+  }
+  .status-bar.waiting { background: var(--surface2); color: var(--muted); }
+  .status-bar.active { background: var(--primary)22; color: var(--primary); }
+
+  .bottom-bar {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 480px;
+    padding: 12px var(--pad);
+    background: var(--bg);
+    border-top: 1px solid var(--surface2);
+  }
+
+  .room-code {
+    text-align: center;
+    font-size: 2.5rem;
+    font-weight: 900;
+    letter-spacing: 0.2em;
+    color: var(--primary);
+    font-variant-numeric: tabular-nums;
+  }
+  .room-code-label { text-align: center; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+
+  .divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 0.8rem; }
+  .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--surface2); }
+
+  .guess-section { display: flex; flex-direction: column; gap: 12px; }
+  .guess-answer-header { font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
+  .guess-answer-text { font-weight: 600; margin-bottom: 8px; }
+  .guess-player-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+  .guess-player-btn {
+    flex: 1 1 calc(50% - 4px);
+    padding: 10px 8px;
+    background: var(--surface2);
+    border: 2px solid transparent;
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    min-height: 44px;
+  }
+  .guess-player-btn.selected { border-color: var(--primary); background: var(--primary)22; color: var(--primary); }
+  .guess-player-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .score-delta { font-size: 0.8rem; color: var(--success); }
+
+  .range-row { display: flex; align-items: center; gap: 10px; }
+  .range-row input[type=range] { flex: 1; accent-color: var(--primary); }
+  .range-val { color: var(--primary); font-weight: 700; min-width: 24px; text-align: right; }
+
+  .toast {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-80px);
+    background: var(--accent);
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 0.9rem;
+    transition: transform 0.3s ease;
+    z-index: 999;
+    white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  textarea {
+    width: 100%;
+    background: var(--surface2);
+    border: 2px solid transparent;
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 1rem;
+    padding: 12px 14px;
+    outline: none;
+    resize: none;
+    min-height: 80px;
+    font-family: inherit;
+    transition: border-color 0.2s;
+  }
+  textarea:focus { border-color: var(--primary); }
+  textarea::placeholder { color: var(--muted); }
+
+  .answers-submitted-tracker {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .submit-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--surface2);
+  }
+  .submit-dot.done { background: var(--success); }
+
+  .winner-banner {
+    text-align: center;
+    padding: 20px;
+    background: linear-gradient(135deg, var(--primary)22, var(--accent)11);
+    border-radius: var(--radius);
+    border: 1px solid var(--primary)44;
+  }
+  .winner-banner .crown { font-size: 2.5rem; margin-bottom: 8px; }
+  .winner-banner .winner-name { font-size: 1.5rem; font-weight: 800; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- HOME SCREEN -->
+  <div id="screen-home" class="screen active">
+    <div style="margin-top: 32px; margin-bottom: 8px;">
+      <h1>Game of Things</h1>
+      <p style="color: var(--muted); margin-top: 4px;">The party guessing game</p>
+    </div>
+    <div class="card">
+      <h3>Your Name</h3>
+      <input id="input-name" type="text" placeholder="Enter your name" maxlength="24" autocomplete="off">
+    </div>
+    <div class="card">
+      <h3>Join a Room</h3>
+      <div style="display:flex; gap:8px;">
+        <input id="input-code" type="text" placeholder="Room code (e.g. ABCD)" maxlength="4" style="text-transform:uppercase; letter-spacing:0.15em; font-weight:700;">
+        <button class="btn btn-primary btn-sm" onclick="joinRoom()" style="width:auto; padding:0 20px;">Join</button>
+      </div>
+    </div>
+    <div class="divider">or</div>
+    <button class="btn btn-secondary" onclick="createRoom()">Create New Room</button>
+    <p style="color:var(--muted); font-size:0.8rem; text-align:center;">Play with friends on their phones</p>
+  </div>
+
+  <!-- LOBBY SCREEN -->
+  <div id="screen-lobby" class="screen">
+    <div class="card">
+      <p class="room-code-label">Room Code — share this!</p>
+      <p class="room-code" id="lobby-code">----</p>
+    </div>
+    <div class="card">
+      <h3>Players</h3>
+      <div class="player-list" id="lobby-players"></div>
+    </div>
+    <div id="host-controls" style="display:none; flex-direction:column; gap:12px;">
+      <div class="card">
+        <h3>Rounds</h3>
+        <div class="range-row">
+          <input type="range" id="rounds-slider" min="3" max="15" value="5" oninput="document.getElementById('rounds-val').textContent=this.value">
+          <span class="range-val" id="rounds-val">5</span>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Add Custom Prompt (optional)</h3>
+        <div style="display:flex;gap:8px;align-items:flex-end;">
+          <textarea id="custom-prompt-input" placeholder="Things you'd never do at a zoo..." rows="2"></textarea>
+          <button class="btn btn-secondary btn-sm" onclick="addCustomPrompt()" style="width:auto;padding:0 16px;height:44px;flex-shrink:0;">Add</button>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="startGame()">Start Game</button>
+    </div>
+    <div id="guest-waiting" class="status-bar waiting" style="display:none;">Waiting for host to start...</div>
+  </div>
+
+  <!-- SUBMITTING SCREEN -->
+  <div id="screen-submitting" class="screen">
+    <div class="round-badge">
+      <span class="round-label">Round</span>
+      <span class="round-num" id="sub-round-num">1</span>
+    </div>
+    <div class="prompt-box">
+      <div class="label">Things...</div>
+      <div class="prompt-text" id="sub-prompt">Loading...</div>
+    </div>
+    <div class="card">
+      <h3>Your Answer</h3>
+      <textarea id="answer-input" placeholder="Type your answer..." rows="3" maxlength="200"></textarea>
+    </div>
+    <div class="card">
+      <h3>Submitted</h3>
+      <div class="answers-submitted-tracker" id="sub-dots"></div>
+    </div>
+    <div id="sub-submitted-msg" class="status-bar active" style="display:none;">Answer submitted! Waiting for others...</div>
+  </div>
+
+  <!-- READING SCREEN (reader) -->
+  <div id="screen-reading-reader" class="screen">
+    <div class="round-badge">
+      <span class="round-label">Round</span>
+      <span class="round-num" id="read-round-num">1</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span class="pill reader">You are the Reader</span>
+    </div>
+    <div class="prompt-box">
+      <div class="label">Things...</div>
+      <div class="prompt-text" id="read-prompt">Loading...</div>
+    </div>
+    <div class="card">
+      <h3>Answers — Reveal one at a time</h3>
+      <div style="display:flex;flex-direction:column;gap:8px;" id="read-answers"></div>
+    </div>
+  </div>
+
+  <!-- READING SCREEN (non-reader) -->
+  <div id="screen-reading-audience" class="screen">
+    <div class="round-badge">
+      <span class="round-label">Round</span>
+      <span class="round-num" id="aud-round-num">1</span>
+    </div>
+    <div class="prompt-box">
+      <div class="label">Things...</div>
+      <div class="prompt-text" id="aud-prompt">Loading...</div>
+    </div>
+    <div class="status-bar waiting" id="aud-reader-label">Reader is revealing answers...</div>
+    <div style="display:flex;flex-direction:column;gap:8px;" id="aud-answers"></div>
+  </div>
+
+  <!-- GUESSING SCREEN -->
+  <div id="screen-guessing" class="screen">
+    <div class="round-badge">
+      <span class="round-label">Guess who wrote each answer!</span>
+      <span class="round-num" id="guess-round-num">1</span>
+    </div>
+    <div class="prompt-box" style="padding:12px 16px;">
+      <div class="label">Things...</div>
+      <div class="prompt-text" id="guess-prompt" style="font-size:1rem;">Loading...</div>
+    </div>
+    <div class="guess-section" id="guess-answers"></div>
+    <div class="status-bar waiting" id="guess-waiting-msg" style="display:none;">Waiting for others to guess...</div>
+  </div>
+
+  <!-- SCORES SCREEN -->
+  <div id="screen-scores" class="screen">
+    <div class="round-badge">
+      <span class="round-label" id="scores-round-label">Round</span>
+      <span class="round-num" id="scores-round-num">1</span>
+    </div>
+    <div id="winner-banner" style="display:none;" class="winner-banner">
+      <div class="crown">&#127942;</div>
+      <div style="color:var(--muted);font-size:0.8rem;margin-bottom:4px;">WINNER</div>
+      <div class="winner-name" id="winner-name"></div>
+    </div>
+    <div class="card">
+      <h3>Scoreboard</h3>
+      <div class="player-list" id="scores-list"></div>
+    </div>
+    <div class="card">
+      <h3>Round Answers</h3>
+      <div id="scores-answers" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+    <div id="host-next-btn" style="display:none;">
+      <button class="btn btn-primary" id="next-round-btn" onclick="nextRound()">Next Round</button>
+    </div>
+    <div id="guest-next-waiting" class="status-bar waiting" style="display:none;">Waiting for host to advance...</div>
+  </div>
+
+</div>
+
+<!-- Bottom action bar -->
+<div class="bottom-bar" id="bottom-bar" style="display:none;">
+  <button class="btn btn-primary" id="bottom-action" onclick="bottomAction()">Submit Answer</button>
+</div>
+
+<!-- Toast notification -->
+<div class="toast" id="toast"></div>
+
+<script>
+const WS_URL = `ws://${location.host}/ws`;
+
+let ws = null;
+let state = null;
+let myId = null;
+let pendingGuesses = {}; // answerIdx -> playerID
+
+function connect() {
+  ws = new WebSocket(WS_URL);
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === 'state_update') {
+      state = msg.payload;
+      myId = state.myId;
+      render();
+    } else if (msg.type === 'error') {
+      showToast(msg.payload.message);
+    } else if (msg.type === 'info') {
+      showToast(msg.payload.message, 'success');
+    }
+  };
+  ws.onclose = () => {
+    setTimeout(connect, 2000);
+  };
+  ws.onerror = () => {};
+}
+
+function send(type, payload) {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type, payload }));
+  }
+}
+
+// --- Navigation ---
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function getName() {
+  return document.getElementById('input-name').value.trim();
+}
+
+function createRoom() {
+  const name = getName();
+  if (!name) { showToast('Enter your name first'); return; }
+  send('join', { roomCode: 'new', playerName: name });
+}
+
+function joinRoom() {
+  const name = getName();
+  const code = document.getElementById('input-code').value.trim().toUpperCase();
+  if (!name) { showToast('Enter your name first'); return; }
+  if (!code || code.length !== 4) { showToast('Enter a 4-letter room code'); return; }
+  send('join', { roomCode: code, playerName: name });
+}
+
+function startGame() {
+  const rounds = parseInt(document.getElementById('rounds-slider').value);
+  send('start_game', { rounds });
+}
+
+function addCustomPrompt() {
+  const text = document.getElementById('custom-prompt-input').value.trim();
+  if (!text) return;
+  send('custom_prompt', { text });
+  document.getElementById('custom-prompt-input').value = '';
+}
+
+function submitAnswer() {
+  const text = document.getElementById('answer-input').value.trim();
+  if (!text) { showToast('Type an answer first'); return; }
+  send('submit_answer', { text });
+  document.getElementById('answer-input').disabled = true;
+  document.getElementById('bottom-action').disabled = true;
+}
+
+function revealNext() {
+  send('reveal_next', {});
+}
+
+function submitGuesses() {
+  if (!state || !state.round) return;
+  const answers = state.round.answers;
+  const players = state.players;
+
+  // validate: need a guess for each answer we didn't write
+  for (let i = 0; i < answers.length; i++) {
+    if (answers[i].playerId === myId) continue; // skip our own
+    if (!pendingGuesses[i]) { showToast('Guess all answers first'); return; }
+  }
+
+  for (const [idx, pid] of Object.entries(pendingGuesses)) {
+    send('submit_guess', { answerIdx: parseInt(idx), playerId: pid });
+  }
+}
+
+function nextRound() {
+  send('next_round', {});
+}
+
+function bottomAction() {
+  const screen = document.querySelector('.screen.active');
+  if (!screen) return;
+  if (screen.id === 'screen-submitting') submitAnswer();
+  if (screen.id === 'screen-reading-reader') revealNext();
+  if (screen.id === 'screen-guessing') submitGuesses();
+}
+
+// --- Render ---
+
+function render() {
+  if (!state) return;
+
+  const isHost = myId === state.hostId;
+  const isReader = myId === state.readerId;
+
+  // hide bottom bar by default
+  document.getElementById('bottom-bar').style.display = 'none';
+
+  switch (state.state) {
+    case 'lobby':      renderLobby(isHost); break;
+    case 'submitting': renderSubmitting(isHost, isReader); break;
+    case 'reading':
+      if (isReader) renderReadingReader();
+      else renderReadingAudience();
+      break;
+    case 'guessing':   renderGuessing(); break;
+    case 'scores':     renderScores(isHost); break;
+  }
+}
+
+function renderLobby(isHost) {
+  showScreen('screen-lobby');
+  document.getElementById('lobby-code').textContent = state.code;
+
+  const pl = document.getElementById('lobby-players');
+  pl.innerHTML = '';
+  state.players.forEach(p => {
+    if (!p.active) return;
+    const row = document.createElement('div');
+    row.className = 'player-row';
+    const badges = [];
+    if (p.id === state.hostId) badges.push('<span class="pill host">host</span>');
+    if (p.id === myId) badges.push('<span class="pill you">you</span>');
+    row.innerHTML = `<span class="name">${esc(p.name)}</span><div class="badges">${badges.join('')}</div>`;
+    pl.appendChild(row);
+  });
+
+  document.getElementById('host-controls').style.display = isHost ? 'flex' : 'none';
+  document.getElementById('guest-waiting').style.display = isHost ? 'none' : 'block';
+}
+
+function renderSubmitting(isHost, isReader) {
+  showScreen('screen-submitting');
+  const r = state.round;
+  if (!r) return;
+
+  document.getElementById('sub-round-num').textContent = `${r.number} / ${state.maxRounds}`;
+  document.getElementById('sub-prompt').textContent = r.prompt;
+
+  // show submitted dots
+  const dots = document.getElementById('sub-dots');
+  dots.innerHTML = '';
+  const activePlayers = state.players.filter(p => p.active);
+  const submittedCount = r.answers ? r.answers.length : 0;
+  activePlayers.forEach((_, i) => {
+    const dot = document.createElement('div');
+    dot.className = 'submit-dot' + (i < submittedCount ? ' done' : '');
+    dots.appendChild(dot);
+  });
+
+  // check if we already submitted
+  const alreadySubmitted = r.answers && r.answers.some(a => a.playerId === myId) ||
+    (document.getElementById('answer-input').disabled);
+
+  if (!alreadySubmitted) {
+    document.getElementById('answer-input').disabled = false;
+    document.getElementById('sub-submitted-msg').style.display = 'none';
+    document.getElementById('bottom-bar').style.display = 'block';
+    const btn = document.getElementById('bottom-action');
+    btn.textContent = 'Submit Answer';
+    btn.className = 'btn btn-primary';
+    btn.disabled = false;
+  } else {
+    document.getElementById('answer-input').disabled = true;
+    document.getElementById('sub-submitted-msg').style.display = 'block';
+    document.getElementById('bottom-bar').style.display = 'none';
+  }
+}
+
+function renderReadingReader() {
+  showScreen('screen-reading-reader');
+  const r = state.round;
+  if (!r) return;
+
+  document.getElementById('read-round-num').textContent = `${r.number} / ${state.maxRounds}`;
+  document.getElementById('read-prompt').textContent = r.prompt;
+
+  const container = document.getElementById('read-answers');
+  container.innerHTML = '';
+  (r.answers || []).forEach((a, i) => {
+    const div = document.createElement('div');
+    div.className = 'answer-card' + (a.revealed ? ' revealed' : '');
+    div.innerHTML = `<div class="answer-num">Answer ${i + 1}</div>
+      <div class="answer-text">${a.revealed ? esc(a.text) : '<em style="color:var(--muted)">Hidden</em>'}</div>`;
+    container.appendChild(div);
+  });
+
+  const allRevealed = r.answers && r.answers.every(a => a.revealed);
+  document.getElementById('bottom-bar').style.display = 'block';
+  const btn = document.getElementById('bottom-action');
+  if (allRevealed) {
+    btn.textContent = 'Start Guessing Phase';
+    btn.className = 'btn btn-success';
+  } else {
+    btn.textContent = 'Reveal Next Answer';
+    btn.className = 'btn btn-primary';
+  }
+  btn.disabled = false;
+}
+
+function renderReadingAudience() {
+  showScreen('screen-reading-audience');
+  const r = state.round;
+  if (!r) return;
+
+  document.getElementById('aud-round-num').textContent = `${r.number} / ${state.maxRounds}`;
+  document.getElementById('aud-prompt').textContent = r.prompt;
+
+  const readerName = (state.players.find(p => p.id === state.readerId) || {}).name || 'Reader';
+  document.getElementById('aud-reader-label').textContent = `${readerName} is revealing answers...`;
+
+  const container = document.getElementById('aud-answers');
+  container.innerHTML = '';
+  (r.answers || []).filter(a => a.revealed).forEach((a, i) => {
+    const div = document.createElement('div');
+    div.className = 'answer-card revealed';
+    div.innerHTML = `<div class="answer-num">Answer ${i + 1}</div><div class="answer-text">${esc(a.text)}</div>`;
+    container.appendChild(div);
+  });
+}
+
+function renderGuessing() {
+  showScreen('screen-guessing');
+  const r = state.round;
+  if (!r) return;
+
+  document.getElementById('guess-round-num').textContent = r.number;
+  document.getElementById('guess-prompt').textContent = r.prompt;
+
+  const otherPlayers = state.players.filter(p => p.active && p.id !== myId);
+  const myAnswerIdx = (r.answers || []).findIndex(a => a.playerId === myId);
+
+  const container = document.getElementById('guess-answers');
+  container.innerHTML = '';
+
+  (r.answers || []).forEach((a, i) => {
+    const isMyAnswer = (i === myAnswerIdx) || (a.playerId === myId);
+    const section = document.createElement('div');
+    section.className = 'card';
+
+    // find if we already guessed this
+    const existingGuess = (r.guesses || []).find(g => g.guesserId === myId && g.answerIdx === i);
+    if (existingGuess) pendingGuesses[i] = existingGuess.playerId;
+
+    if (isMyAnswer) {
+      section.innerHTML = `<div class="guess-answer-header">Answer ${i + 1} — yours</div>
+        <div class="guess-answer-text" style="color:var(--muted);">${esc(a.text)}</div>`;
+    } else {
+      const btns = otherPlayers.map(p => {
+        const sel = pendingGuesses[i] === p.id ? 'selected' : '';
+        return `<button class="guess-player-btn ${sel}" onclick="selectGuess(${i},'${p.id}',this)">${esc(p.name)}</button>`;
+      }).join('');
+      section.innerHTML = `<div class="guess-answer-header">Answer ${i + 1}</div>
+        <div class="guess-answer-text">${esc(a.text)}</div>
+        <div class="guess-player-grid">${btns}</div>`;
+    }
+    container.appendChild(section);
+  });
+
+  // Check if we already submitted all guesses
+  const myGuessCount = (r.guesses || []).filter(g => g.guesserId === myId).length;
+  const neededGuesses = (r.answers || []).filter((_, i) => {
+    return !((r.answers[i].playerId === myId));
+  }).length;
+  const doneGuessing = myGuessCount >= neededGuesses;
+
+  if (!doneGuessing) {
+    document.getElementById('bottom-bar').style.display = 'block';
+    const btn = document.getElementById('bottom-action');
+    btn.textContent = 'Submit Guesses';
+    btn.className = 'btn btn-primary';
+    btn.disabled = false;
+    document.getElementById('guess-waiting-msg').style.display = 'none';
+  } else {
+    document.getElementById('bottom-bar').style.display = 'none';
+    document.getElementById('guess-waiting-msg').style.display = 'block';
+  }
+}
+
+function selectGuess(answerIdx, playerId, btn) {
+  pendingGuesses[answerIdx] = playerId;
+  // update UI — find sibling buttons
+  const grid = btn.parentElement;
+  grid.querySelectorAll('.guess-player-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+}
+
+function renderScores(isHost) {
+  showScreen('screen-scores');
+  const r = state.round;
+  const isGameOver = state.roundNum >= state.maxRounds;
+
+  document.getElementById('scores-round-label').textContent = isGameOver ? 'Final Score' : 'Round';
+  document.getElementById('scores-round-num').textContent = isGameOver ? '' : `${state.roundNum} / ${state.maxRounds}`;
+
+  // Scoreboard
+  const sorted = [...state.players].filter(p => p.active).sort((a, b) => b.score - a.score);
+  const scoresList = document.getElementById('scores-list');
+  scoresList.innerHTML = '';
+  sorted.forEach((p, rank) => {
+    const row = document.createElement('div');
+    row.className = 'player-row';
+    const badges = [];
+    if (p.id === myId) badges.push('<span class="pill you">you</span>');
+    const medal = rank === 0 ? '&#127942; ' : rank === 1 ? '&#129352; ' : rank === 2 ? '&#129353; ' : `${rank+1}. `;
+    row.innerHTML = `<span class="name">${medal}${esc(p.name)} ${badges.join('')}</span><span class="score">${p.score}</span>`;
+    scoresList.appendChild(row);
+  });
+
+  // Winner banner on game over
+  const winnerBanner = document.getElementById('winner-banner');
+  if (isGameOver && sorted.length > 0) {
+    winnerBanner.style.display = 'block';
+    document.getElementById('winner-name').textContent = sorted[0].name;
+  } else {
+    winnerBanner.style.display = 'none';
+  }
+
+  // Reveal answers with attributions
+  const answersDiv = document.getElementById('scores-answers');
+  answersDiv.innerHTML = '';
+  if (r && r.answers) {
+    r.answers.forEach((a, i) => {
+      const author = state.players.find(p => p.id === a.playerId);
+      const div = document.createElement('div');
+      div.className = 'answer-card revealed';
+      div.innerHTML = `<div class="answer-num">Answer ${i + 1}</div>
+        <div class="answer-text">${esc(a.text)}</div>
+        <div class="answer-attribution">&#8212; ${author ? esc(author.name) : 'Unknown'}</div>`;
+      answersDiv.appendChild(div);
+    });
+  }
+
+  // Host controls
+  document.getElementById('host-next-btn').style.display = (isHost && !isGameOver) ? 'block' : 'none';
+  document.getElementById('guest-next-waiting').style.display = (!isHost && !isGameOver) ? 'block' : 'none';
+
+  const nextBtn = document.getElementById('next-round-btn');
+  if (isGameOver) {
+    nextBtn.textContent = 'Play Again';
+    nextBtn.onclick = () => send('next_round', {});
+  } else {
+    nextBtn.textContent = 'Next Round &#8594;';
+    nextBtn.onclick = nextRound;
+  }
+}
+
+// --- Utils ---
+
+function esc(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+let toastTimer = null;
+function showToast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = type === 'success' ? 'var(--success)' : 'var(--accent)';
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// Reset answer input when entering submitting state
+let lastState = null;
+const origRender = render;
+window.render = function() {
+  const prevState = lastState;
+  origRender();
+  if (state && state.state === 'submitting') {
+    const roundChanged = !prevState || !prevState.round || prevState.round.number !== state.round.number;
+    if (roundChanged) {
+      document.getElementById('answer-input').value = '';
+      document.getElementById('answer-input').disabled = false;
+      pendingGuesses = {};
+    }
+  }
+  lastState = state ? { ...state, round: state.round ? { ...state.round } : null } : null;
+};
+
+// Enter key support
+document.getElementById('input-code').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom(); });
+document.getElementById('input-name').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('input-code').focus(); });
+
+connect();
+</script>
+</body>
+</html>
